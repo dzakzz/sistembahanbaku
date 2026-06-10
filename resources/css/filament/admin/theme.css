@@ -1,0 +1,34 @@
+@import '/vendor/filament/filament/resources/css/theme.css';
+
+@config 'tailwind.config.js';
+
+/* Light Theme Enhancements to match reference image */
+html:not(.dark) body {
+    background: linear-gradient(135deg, #f0f8ff 0%, #e0f2fe 100%) !important;
+}
+
+html:not(.dark) .fi-main {
+    background: transparent !important;
+}
+
+/* Cards and sections */
+html:not(.dark) .fi-ta-content, 
+html:not(.dark) .fi-fo-content, 
+html:not(.dark) .fi-wi-stats-overview-stat, 
+html:not(.dark) .fi-section {
+    background-color: #ffffff !important;
+    border: none !important;
+    border-radius: 1.25rem !important;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01) !important;
+}
+
+/* Sidebar transparency */
+html:not(.dark) .fi-sidebar {
+    background: rgba(255, 255, 255, 0.6) !important;
+    backdrop-filter: blur(12px) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.5) !important;
+}
+
+html:not(.dark) .fi-sidebar-header {
+    background: transparent !important;
+}
