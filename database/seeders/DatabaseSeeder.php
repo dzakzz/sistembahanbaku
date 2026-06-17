@@ -31,8 +31,6 @@ class DatabaseSeeder extends Seeder
         // Call resource seeders
         $this->call([
             BahanBakuSeeder::class,
-            PostSeeder::class,
-            ContactSeeder::class,
         ]);
     }
 }

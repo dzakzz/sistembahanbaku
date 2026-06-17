@@ -40,7 +40,7 @@ class MonitoringQcResource extends Resource
 
     public static function canDelete(\Illuminate\Database\Eloquent\Model $record): bool
     {
-        return auth()->user()->hasAnyRole(['super_admin', 'Admin Gudang']);
+        return auth()->user()->hasAnyRole(['super_admin']);
     }
 
     public static function form(Form $form): Form
@@ -126,7 +126,7 @@ class MonitoringQcResource extends Resource
                     })
                     ->visible(fn (PenerimaanBahan $record): bool =>
                         ($record->status_qc === 'Pending' || $record->status_qc === 'Karantina') &&
-                        auth()->user()->hasAnyRole(['super_admin', 'Admin Gudang', 'Staff QC'])
+                        auth()->user()->hasAnyRole(['super_admin', 'Staff QC'])
                     ),
                     
                 Tables\Actions\Action::make('tolak')
@@ -151,7 +151,7 @@ class MonitoringQcResource extends Resource
                     })
                     ->visible(fn (PenerimaanBahan $record): bool =>
                         ($record->status_qc === 'Pending' || $record->status_qc === 'Karantina') &&
-                        auth()->user()->hasAnyRole(['super_admin', 'Admin Gudang', 'Staff QC'])
+                        auth()->user()->hasAnyRole(['super_admin', 'Staff QC'])
                     ),
             ])
             ->bulkActions([
