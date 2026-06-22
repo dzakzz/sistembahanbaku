@@ -62,7 +62,7 @@ class Login extends BaseLogin
 
         $this->form->fill([
             'email' => 'admin@admin.com',
-            'password' => 'password',
+            'password' => '1234',
             'remember' => true,
         ]);
     }

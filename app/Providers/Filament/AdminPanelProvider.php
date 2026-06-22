@@ -50,6 +50,9 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            ->brandName('SIMBAH BJA')
+            ->brandLogo(asset('images/logo.png'))
+            ->brandLogoHeight('2.5rem')
             ->when($settings->login_enabled ?? true, fn($panel) => $panel->login(Login::class))
             ->when($settings->registration_enabled ?? true, fn($panel) => $panel->registration())
             ->when($settings->password_reset_enabled ?? true, fn($panel) => $panel->passwordReset())
@@ -71,6 +74,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
+                \App\Filament\Widgets\WelcomeWidget::class,
                 \App\Filament\Widgets\StatsOverview::class,
                 \App\Filament\Widgets\ExpiryWarningWidget::class,
                 \App\Filament\Widgets\MonthlyStockChart::class,
@@ -127,7 +131,7 @@ class AdminPanelProvider extends PanelProvider
                         ->image()
                         ->disk('public')
                 )
-                ->enableTwoFactorAuthentication(),
+                // ->enableTwoFactorAuthentication(),
         ];
 
         if ($settings->sso_enabled ?? true) {

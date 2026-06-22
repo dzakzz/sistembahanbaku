@@ -58,7 +58,16 @@ class PenerimaanBahanResource extends Resource
                     ->label('Nama Bahan Baku')
                     ->required()
                     ->searchable()
-                    ->preload(),
+                    ->preload()
+                    ->live()
+                    ->afterStateUpdated(function ($state, Forms\Set $set) {
+                        if ($state) {
+                            $bahanBaku = \App\Models\BahanBaku::find($state);
+                            if ($bahanBaku) {
+                                $set('satuan', $bahanBaku->satuan);
+                            }
+                        }
+                    }),
                 Forms\Components\TextInput::make('no_batch')
                     ->label('No. Batch')
                     ->maxLength(255),
@@ -72,17 +81,18 @@ class PenerimaanBahanResource extends Resource
                     ->label('Jumlah')
                     ->numeric()
                     ->required(),
-                Forms\Components\TextInput::make('satuan')
+                Forms\Components\Select::make('satuan')
                     ->label('Satuan')
-                    ->maxLength(255),
-                Forms\Components\Select::make('status_qc')
-                    ->label('Status QC Awal')
-                    ->options([
-                        'Pending' => 'Karantina / Pending',
-                        'Lulus' => 'Lulus QC Langsung',
-                    ])
-                    ->default('Pending')
+                    ->options(function () {
+                        $satuanBahan = \App\Models\BahanBaku::pluck('satuan');
+                        $satuanPenerimaan = \App\Models\PenerimaanBahan::pluck('satuan');
+                        return $satuanBahan->merge($satuanPenerimaan)->unique()->filter()->mapWithKeys(fn($item) => [$item => $item])->toArray();
+                    })
+                    ->searchable()
+                    ->preload()
                     ->required(),
+                Forms\Components\Hidden::make('status_qc')
+                    ->default('Pending'),
             ]);
     }
 
@@ -122,6 +132,7 @@ class PenerimaanBahanResource extends Resource
             ->filters([
                 //
             ])
+            ->defaultSort('id', 'desc')
             ->actions([
                 Tables\Actions\Action::make('cetak_label_batch')
                     ->label('Label Batch')

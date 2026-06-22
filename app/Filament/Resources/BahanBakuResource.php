@@ -91,11 +91,16 @@ class BahanBakuResource extends Resource implements HasShieldPermissions
                     ->label('Nama Bahan Baku')
                     ->required()
                     ->maxLength(255),
-                Forms\Components\TextInput::make('satuan')
+                Forms\Components\Select::make('satuan')
                     ->label('Satuan')
-                    ->required()
-                    ->maxLength(255)
-                    ->placeholder('kg, gram, liter, ml, pcs, dll'),
+                    ->options(function () {
+                        $satuanBahan = \App\Models\BahanBaku::pluck('satuan');
+                        $satuanPenerimaan = \App\Models\PenerimaanBahan::pluck('satuan');
+                        return $satuanBahan->merge($satuanPenerimaan)->unique()->filter()->mapWithKeys(fn($item) => [$item => $item])->toArray();
+                    })
+                    ->searchable()
+                    ->preload()
+                    ->required(),
                 Forms\Components\TextInput::make('stok')
                     ->label('Stok')
                     ->numeric()
@@ -160,8 +165,7 @@ class BahanBakuResource extends Resource implements HasShieldPermissions
                 Tables\Actions\DeleteAction::make(),
             ])
             ->headerActions([
-                ExportAction::make()->exporter(BahanBakuExporter::class),
-                ImportAction::make()->importer(BahanBakuImporter::class),
+                //
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

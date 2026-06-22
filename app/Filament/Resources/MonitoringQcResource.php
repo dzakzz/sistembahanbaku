@@ -12,6 +12,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Filament\Resources\Pages\ListRecords\Tab;
 
 class MonitoringQcResource extends Resource
 {
@@ -41,6 +42,11 @@ class MonitoringQcResource extends Resource
     public static function canDelete(\Illuminate\Database\Eloquent\Model $record): bool
     {
         return auth()->user()->hasAnyRole(['super_admin']);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return PenerimaanBahan::query()->latest('id');
     }
 
     public static function form(Form $form): Form
@@ -98,54 +104,95 @@ class MonitoringQcResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: false),
             ])
             ->filters([
-                //
+                Tables\Filters\SelectFilter::make('status_qc')
+                    ->label('Status QC')
+                    ->options([
+                        'Pending'  => 'Karantina / Pending',
+                        'Lulus'    => 'Lulus',
+                        'Ditolak'  => 'Ditolak',
+                    ]),
             ])
+            ->defaultSort('id', 'desc')
             ->actions([
-                Tables\Actions\Action::make('luluskan')
-                    ->label('Luluskan')
-                    ->icon('heroicon-o-check-circle')
+                Tables\Actions\Action::make('verifikasi_qc')
+                    ->label('Verifikasi QC')
+                    ->icon('heroicon-o-shield-check')
                     ->color('success')
                     ->requiresConfirmation()
+                    ->modalHeading('Verifikasi Kualitas Bahan Baku')
+                    ->modalDescription(fn (PenerimaanBahan $record) => "Masukkan jumlah bahan yang lulus uji kelayakan QC. Total bahan masuk adalah {$record->jumlah} {$record->satuan}.")
                     ->form([
-                        Forms\Components\Textarea::make('catatan_kondisi_fisik')
-                            ->label('Catatan Kondisi Fisik')
-                            ->placeholder('Contoh: Warna normal, tidak berbau, kemasan utuh...')
-                            ->rows(3)
-                            ->nullable(),
+                        Forms\Components\TextInput::make('jumlah_lulus')
+                            ->label('Jumlah Lulus')
+                            ->numeric()
+                            ->required()
+                            ->default(fn (PenerimaanBahan $record) => $record->jumlah)
+                            ->maxValue(fn (PenerimaanBahan $record) => $record->jumlah)
+                            ->minValue(0)
+                            ->live()
+                            ->afterStateUpdated(function ($state, Forms\Set $set, PenerimaanBahan $record) {
+                                $lulus = floatval($state);
+                                $ditolak = max(0, $record->jumlah - $lulus);
+                                $set('jumlah_ditolak', $ditolak);
+                            }),
+                        Forms\Components\TextInput::make('jumlah_ditolak')
+                            ->label('Jumlah Ditolak')
+                            ->numeric()
+                            ->disabled()
+                            ->dehydrated(false)
+                            ->default(0),
+                        Forms\Components\Fieldset::make('Keterangan Bagian Lulus')
+                            ->schema([
+                                Forms\Components\Textarea::make('catatan_lulus')
+                                    ->label('Catatan Kondisi Fisik (Bagian Lulus)')
+                                    ->placeholder('Contoh: Warna normal, tidak berbau, kemasan utuh...')
+                                    ->rows(3)
+                                    ->nullable(),
+                            ])
+                            ->visible(fn (Forms\Get $get) => floatval($get('jumlah_lulus')) > 0),
+                        Forms\Components\Fieldset::make('Keterangan Bagian Ditolak')
+                            ->schema([
+                                Forms\Components\Textarea::make('catatan_ditolak')
+                                    ->label('Alasan Penolakan (Bagian Ditolak)')
+                                    ->placeholder('Contoh: Warna berubah, terdapat kontaminasi, kemasan rusak...')
+                                    ->rows(3)
+                                    ->nullable(),
+                            ])
+                            ->visible(fn (Forms\Get $get, PenerimaanBahan $record) => floatval($get('jumlah_lulus')) < $record->jumlah),
                     ])
                     ->action(function (array $data, PenerimaanBahan $record) {
-                        if ($record->status_qc !== 'Lulus') {
+                        $jumlahLulus   = floatval($data['jumlah_lulus']);
+                        $jumlahDitolak = $record->jumlah - $jumlahLulus;
+                        $catatanLulus  = $data['catatan_lulus'] ?? null;
+                        $catatanDitolak = $data['catatan_ditolak'] ?? null;
+
+                        if ($jumlahLulus === floatval($record->jumlah)) {
+                            // Seluruhnya lulus
                             $record->update([
-                                'status_qc' => 'Lulus',
-                                'catatan_kondisi_fisik' => $data['catatan_kondisi_fisik'] ?? null,
+                                'status_qc'             => 'Lulus',
+                                'catatan_kondisi_fisik' => $catatanLulus,
                             ]);
-                            $bahanBaku = $record->bahanBaku;
-                            $bahanBaku->stok += $record->jumlah;
-                            $bahanBaku->save();
-                        }
-                    })
-                    ->visible(fn (PenerimaanBahan $record): bool =>
-                        ($record->status_qc === 'Pending' || $record->status_qc === 'Karantina') &&
-                        auth()->user()->hasAnyRole(['super_admin', 'Staff QC'])
-                    ),
-                    
-                Tables\Actions\Action::make('tolak')
-                    ->label('Tolak')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->form([
-                        Forms\Components\Textarea::make('catatan_kondisi_fisik')
-                            ->label('Alasan / Catatan Kondisi Fisik')
-                            ->placeholder('Contoh: Warna berubah, terdapat kontaminasi, kemasan rusak...')
-                            ->rows(3)
-                            ->required(),
-                    ])
-                    ->action(function (array $data, PenerimaanBahan $record) {
-                        if ($record->status_qc !== 'Ditolak') {
+                        } elseif ($jumlahLulus === 0.0) {
+                            // Seluruhnya ditolak
                             $record->update([
-                                'status_qc' => 'Ditolak',
-                                'catatan_kondisi_fisik' => $data['catatan_kondisi_fisik'],
+                                'status_qc'             => 'Ditolak',
+                                'catatan_kondisi_fisik' => $catatanDitolak,
+                            ]);
+                        } else {
+                            // Sebagian lulus, sebagian ditolak → split record
+                            // 1. Buat record baru untuk bagian yang DITOLAK
+                            $rejectedRecord = $record->replicate();
+                            $rejectedRecord->jumlah             = $jumlahDitolak;
+                            $rejectedRecord->status_qc          = 'Ditolak';
+                            $rejectedRecord->sisa_stok          = 0;
+                            $rejectedRecord->catatan_kondisi_fisik = $catatanDitolak;
+                            $rejectedRecord->save();
+
+                            // 2. Update record asli untuk bagian yang LULUS
+                            $record->update([
+                                'jumlah'                => $jumlahLulus,
+                                'status_qc'             => 'Lulus',
+                                'catatan_kondisi_fisik' => $catatanLulus,
                             ]);
                         }
                     })

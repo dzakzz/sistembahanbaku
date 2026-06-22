@@ -1,8 +1,39 @@
 <x-filament-panels::page>
+<style>
+    @media print {
+        /* Force browsers to print background colors (bg-blue-50, dll) */
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* Sembunyikan elemen UI yang tidak perlu di-print */
+        .fi-sidebar,
+        .fi-topbar,
+        .fi-header-actions,
+        .print-hidden-ui {
+            display: none !important;
+        }
+        
+        /* Maksimalkan area print */
+        .fi-main {
+            padding: 0 !important;
+            margin: 0 !important;
+            max-width: 100% !important;
+            width: 100% !important;
+        }
+        
+        /* Hapus shadow dan border tebal untuk print */
+        .border, .shadow-sm {
+            border-color: #e5e7eb !important;
+            box-shadow: none !important;
+        }
+    }
+</style>
 <div class="space-y-6">
   {{-- Filter Bar --}}
   <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
-    <div class="flex flex-wrap gap-4 items-end">
+    <div class="flex flex-wrap gap-4 items-end print-hidden-ui">
       <div>
         <label class="block text-xs font-medium text-gray-500 mb-1">Dari Tanggal</label>
         <input type="date" wire:model.live="tgl_mulai" class="rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white text-sm px-3 py-2">
@@ -21,18 +52,34 @@
         </select>
       </div>
       <button wire:click="resetFilter" class="px-4 py-2 text-sm rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition">Reset</button>
+      <button type="button" onclick="window.print()" class="px-4 py-2 text-sm rounded-lg bg-primary-600 text-white hover:bg-primary-500 transition shadow-sm flex items-center gap-2">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.728 13.633A2.25 2.25 0 0 0 5.25 15.25v2.25A2.25 2.25 0 0 0 7.5 19.75h9a2.25 2.25 0 0 0 2.25-2.25v-2.25a2.25 2.25 0 0 0-1.478-1.617m-10.5 0a2.25 2.25 0 0 1 1.478-1.617m8.022 0a2.25 2.25 0 0 0-1.478-1.617m-6.544 0a2.25 2.25 0 0 1 1.478-1.617m4.066 0a2.25 2.25 0 0 0-1.478-1.617M10.5 2.25h3a2.25 2.25 0 0 1 2.25 2.25v2.25a2.25 2.25 0 0 1-2.25 2.25h-3a2.25 2.25 0 0 1-2.25-2.25V4.5a2.25 2.25 0 0 1 2.25-2.25Z" />
+        </svg>
+        Print Laporan
+      </button>
     </div>
-    <p class="mt-2 text-xs text-gray-400">Periode: {{ $this->getPeriodeLabel() }}</p>
+    <p class="mt-2 text-xs text-gray-400">Periode: {{ $this->getPeriodeLabel() }} 
+      @if($filter_bahan_id) 
+        &mdash; Filter: {{ \App\Models\BahanBaku::find($filter_bahan_id)->nama ?? '' }}
+      @endif
+    </p>
   </div>
 
   {{-- Tabs --}}
-  <div class="flex gap-2 border-b border-gray-200 dark:border-gray-700">
+  <div class="flex gap-2 border-b border-gray-200 dark:border-gray-700 print-hidden-ui">
     @foreach(['masuk'=>'📥 Bahan Masuk','keluar'=>'📤 Bahan Keluar','permintaan'=>'📋 Permintaan'] as $key=>$label)
       <button wire:click="setTab('{{ $key }}')"
-        class="px-4 py-2 text-sm font-medium border-b-2 transition {{ $tab === '$key' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700' }}">
+        class="px-4 py-2 text-sm font-medium border-b-2 transition {{ $tab === $key ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700' }}">
         {{ $label }}
       </button>
     @endforeach
+  </div>
+
+  {{-- Print Header (Only visible on print) --}}
+  <div class="hidden print:block print:mb-6">
+      <h1 class="text-2xl font-bold text-gray-900">Laporan Pimpinan - @if($tab === 'masuk') Bahan Masuk @elseif($tab === 'keluar') Bahan Keluar @else Permintaan Bahan @endif</h1>
+      <p class="text-sm text-gray-500">Dicetak pada: {{ now()->translatedFormat('d F Y H:i') }}</p>
   </div>
 
   {{-- Tab: Bahan Masuk --}}
